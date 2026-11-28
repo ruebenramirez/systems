@@ -2,12 +2,12 @@
 
 let
   # `nousresearch/hermes-agent:stable`, digest-pinned (amd64 manifest). Verified
-  # 2026-10-09: Python 3.14.7, `import olm` OK (no pre-3.14 fallback needed),
-  # runs as uid/gid 10000, state under HERMES_HOME=/opt/data.
+  # 2026-11-28: v0.23.5, Python 3.14.9, `import olm` OK (no pre-3.14 fallback
+  # needed), runs as uid/gid 10000, state under HERMES_HOME=/opt/data.
   hermesImage = pullImageWithRetry {
     imageName = "nousresearch/hermes-agent";
-    imageDigest = "sha256:9774f4f39a9bb8c2f68ce728ed5e99ddbad282163be56764afacf88ed952b784";
-    hash = "sha256-DijWDU+wh7FBnF3hFPZKJhuxc8YkaEtPNGVrqZw7VUY=";
+    imageDigest = "sha256:bc79a80fc9cb97521f4380c5d5b2ad88e2469e50fc1d5027339bbb42cc206854";
+    hash = "sha256-K/kLHRiFpbFIkYgYhyCxn1PBaQ+X39fVOKKllZCTpyU=";
     finalImageName = "nousresearch/hermes-agent";
     finalImageTag = "stable";
     os = "linux";
