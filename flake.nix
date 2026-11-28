@@ -54,6 +54,16 @@
       # Drop-in place for nixpkgs backports; keep empty (stock nixpkgs goal).
       overlays = [ ];
 
+      # TEMP: drop once nixos-unstable carries NixOS/nixpkgs@92b03f1f2b.
+      # go 1.27.4 rejects -l:libcronet.a in #cgo LDFLAGS; upstream allows it explicitly.
+      sing-box-fix = final: prev: {
+        sing-box = prev.sing-box.overrideAttrs (finalAttrs: prevAttrs: {
+          env = prevAttrs.env // {
+            CGO_LDFLAGS_ALLOW = "-l:libcronet\\.a";
+          };
+        });
+      };
+
       # Create nixpkgs for each system
       nixpkgsFor = forAllSystems (
         system:
@@ -71,6 +81,7 @@
         system:
         import nixpkgs-unstable {
           inherit system;
+          overlays = [ sing-box-fix ];
           config.allowUnfree = true;
         }
       );
