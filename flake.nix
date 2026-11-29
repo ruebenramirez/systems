@@ -78,7 +78,11 @@
             hash = "sha256-jOcIrZj+830XMZJcgTm0C4yDvk96dbW7RYGgyhLHS4Y=";
           };
           cargoHash = "sha256-QtCkmNXOrtl4T4NSESV7J3qiyKMwMOoa4oWfTZIJRMc=";
-          buildFeatures = [ "__vendored_zlib_ng" ];
+          # buildRustPackage bakes buildFeatures into cargoBuildFeatures/
+          # cargoCheckFeatures at call time; overriding buildFeatures leaves the
+          # 2.9.8 "v8" feature in the cargo flags, which 2.8.3 lacks.
+          cargoBuildFeatures = [ "__vendored_zlib_ng" ];
+          cargoCheckFeatures = [ "__vendored_zlib_ng" ];
           checkFlags = builtins.filter (f: f != "--skip=util::temp::test::test_ensure_secure_temp_parent_rejects_non_sticky_writable_dir") prevAttrs.checkFlags;
           cargoDeps = prevAttrs.cargoDeps.overrideAttrs (_: prevDeps: {
             vendorStaging = prevDeps.vendorStaging.overrideAttrs (_: {
