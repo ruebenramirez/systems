@@ -14,7 +14,7 @@ in
   virtualisation.oci-containers = {
     backend = "podman";
     containers.halogen-flash-server = {
-      image = "ghcr.io/peonist-ai/halogen-flash-server:0.18.14@sha256:e0c1d1b48e07c8acdd204fbdbafbb421a395a73cf704271845a1846ad1fd767f";
+      image = "ghcr.io/peonist-ai/halogen-flash-server:0.18.22@sha256:273714ccb64dabb7fac0418ee1b6dd83eb57d2fd44cf286eb68a7c694a27c203";
       pull = "missing";
       environment = {
         # Twice HALOGEN_CTX so a full-context request plus ordinary turns fit
