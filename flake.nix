@@ -53,6 +53,8 @@
 
       # TEMP: drop once nixos-26.05 carries NixOS/nixpkgs@a2f6dfcf86 (revert of
       # deno 2.9.8 / rusty-v8 150.4.0; rusty-v8 150.4.0 fails `gn gen`, exit 101).
+      # buildRustPackage freezes cargoDeps (fixed-output vendor drv) at call time;
+      # overriding cargoHash alone leaves the stale outputHash. Patch vendorStaging too.
       deno-revert = final: prev: {
         deno = (prev.deno.override {
           librusty_v8 = prev.deno.passthru.librusty_v8.overrideAttrs (finalAttrs: prevAttrs: {
@@ -63,6 +65,11 @@
             };
             patches = builtins.filter (p: baseNameOf p != "c_additional_outputs.patch") prevAttrs.patches;
             cargoHash = "sha256-ROz8f+o/OVNKSm4Hp1z4eCI2pmlNTUpBZ5447uvVXUk=";
+            cargoDeps = prevAttrs.cargoDeps.overrideAttrs (_: prevDeps: {
+              vendorStaging = prevDeps.vendorStaging.overrideAttrs (_: {
+                outputHash = "sha256-ROz8f+o/OVNKSm4Hp1z4eCI2pmlNTUpBZ5447uvVXUk=";
+              });
+            });
           });
         }).overrideAttrs (finalAttrs: prevAttrs: {
           version = "2.8.3";
@@ -73,6 +80,11 @@
           cargoHash = "sha256-QtCkmNXOrtl4T4NSESV7J3qiyKMwMOoa4oWfTZIJRMc=";
           buildFeatures = [ "__vendored_zlib_ng" ];
           checkFlags = builtins.filter (f: f != "--skip=util::temp::test::test_ensure_secure_temp_parent_rejects_non_sticky_writable_dir") prevAttrs.checkFlags;
+          cargoDeps = prevAttrs.cargoDeps.overrideAttrs (_: prevDeps: {
+            vendorStaging = prevDeps.vendorStaging.overrideAttrs (_: {
+              outputHash = "sha256-QtCkmNXOrtl4T4NSESV7J3qiyKMwMOoa4oWfTZIJRMc=";
+            });
+          });
         });
       };
 
