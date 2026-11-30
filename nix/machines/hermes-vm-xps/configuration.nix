@@ -20,7 +20,7 @@
   disko.devices.disk.main = {
     device = "/dev/vda";
     imageName = "hermes-vm-xps";
-    imageSize = "60G";
+    imageSize = "200G";
     type = "disk";
     content = {
       type = "gpt";

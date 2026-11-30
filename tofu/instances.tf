@@ -12,6 +12,21 @@ resource "incus_instance" "vm" {
     "limits.memory" = each.value.memory
   }
 
+  # Root disk size must be declared per-VM: the provider replaces the
+  # instance's device set on update, so an undeclared root drops any
+  # out-of-band `incus config device override` size. Never set size on the
+  # vm-base profile — it would resize every VM.
+  device {
+    name = "root"
+    type = "disk"
+
+    properties = {
+      pool = local.pool
+      path = "/"
+      size = each.value.disk_size
+    }
+  }
+
   device {
     name = "eth0"
     type = "nic"

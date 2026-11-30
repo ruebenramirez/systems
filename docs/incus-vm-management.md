@@ -14,10 +14,18 @@ Run everything here **on `xps17`** as `rramirez` (member of `incus-admin`).
 | `dev-vm-xps` | 8 | 8192 MiB | 200 GiB | `52:54:00:07:c2:28` | `192.168.8.165` |
 | `download-vm-xps` | 2 | 4096 MiB | 250 GiB | `52:54:00:40:72:56` | `192.168.8.176` |
 | `forgejo-ci-runner-vm` | 4 | 4096 MiB | 500 GiB | `52:54:00:1b:30:3b` | `192.168.8.230` |
-| `hermes-vm-xps` | 4 | 8192 MiB | 60 GiB | `52:54:00:68:65:72` | tailnet only |
+| `hermes-vm-xps` | 4 | 8192 MiB | 200 GiB | `52:54:00:68:65:72` | tailnet only |
+| `k3s-1` | 4 | 6144 MiB | 60 GiB | `52:54:00:6b:33:01` | — |
+| `k3s-2` | 4 | 6144 MiB | 60 GiB | `52:54:00:6b:33:02` | — |
+| `k3s-3` | 4 | 6144 MiB | 60 GiB | `52:54:00:6b:33:03` | — |
+| `nginx-vm` | — | — | 10 GiB | — | — (not tofu-managed) |
 
 Provisioned sizes are just the virtual disk sizes; the qcow2 files are sparse and
 compressed far below that (e.g. `dev` runs ~25 GiB on disk for ~60 GiB of data).
+Root disk sizes are declared per-VM as `disk_size` in
+[`tofu/locals.tf`](../tofu/locals.tf) — keep them in sync with each guest's
+`disko...imageSize`. Never set `size` on the `vm-base` profile's root device:
+it would resize all VMs at once.
 
 ```sh
 incus list
@@ -48,9 +56,9 @@ nup-fleet --upgrade dev-vm-xps   # flake update + rebuild
 nup-fleet dev-vm-xps             # rebuild only
 ```
 
-`nup-fleet` uses `ssh <name>` (the tailnet) and works for all four guests.
+`nup-fleet` uses `ssh <name>` (the tailnet) and works for every guest.
 
-### Changing CPU / RAM
+### Changing CPU / RAM / disk
 
 Edit the VM in [`tofu/locals.tf`](../tofu/locals.tf), then:
 
@@ -62,6 +70,33 @@ tofu plan && tofu apply
 `limits.memory` is a hard cap. `limits.cpu` changes may need a VM restart.
 Instances have `lifecycle { prevent_destroy = true }`, so a bad edit fails the
 apply instead of nuking the VM.
+
+A `disk_size` increase resizes the qcow2 — Incus 7.7 hot-resizes a running VM's
+root where it can and otherwise defers to next boot via
+`volatile.root.apply_quota`. Confirm it landed before touching the guest:
+
+```sh
+sudo qemu-img info /devpool/incus-storage/virtual-machines/<vm>/root.img
+```
+
+Then grow the partition and filesystem in-guest, online, no reboot (Incus
+presents the disk as `sd*`, and `2` is the root partition in every disko layout
+here). `parted -s` aborts on the in-use prompt — it writes the table, dies on
+EOF, and leaves the partition grown with the filesystem still small — so the
+working non-interactive form is:
+
+```sh
+yes | parted ---pretend-input-tty /dev/sda resizepart 2 100%
+resize2fs /dev/sda2
+```
+
+Rebooting grows the partition on its own (`growpart.service`, from
+`boot.growPartition`, runs at boot and succeeds when there is nothing to do),
+but never the filesystem: the root mount carries no `x-growfs` option, so
+`systemd-growfs-root.service` is never instantiated. `resize2fs` is needed on
+either path. `growpart` itself *is* installed — cloud-utils, pulled in by that
+same option — but only on `growpart.service`'s PATH, which is why the recipe
+above reaches for `parted`.
 
 ## Storage
 
@@ -100,6 +135,11 @@ sudo du -m /devpool/incus-storage/virtual-machines/dev-vm-xps/root.img
 The VMs are **disposable/rebuildable** — I don't back up their root disks. There
 are deliberately no snapshots on `devpool`; treat a broken VM as "re-stage or
 rebuild it", not "restore it".
+
+The exception is `hermes-vm-xps`: it holds the only copy of `/var/lib/hermes`.
+Before risky host-side ops, cold-copy `root.img` (`incus stop`, then
+`cp --sparse=always`). ZFS delayed allocation makes `du` under-report a fresh
+sparse copy until `sync` — sync before gating on it.
 
 What *is* durable:
 
@@ -204,8 +244,11 @@ Create `nix/machines/<vm>/configuration.nix`. Minimal example:
 }
 ```
 
-The disk **size** comes from `disko...imageSize` and is baked into the image, so
-there's nothing to set in OpenTofu.
+The image's virtual size comes from `disko...imageSize`, but the live instance's
+root disk size is managed in OpenTofu (`disk_size`, step 5): the provider
+replaces the instance's device set on every update, so a root device that isn't
+declared there silently loses any out-of-band `incus config device override`.
+Keep the two values in sync.
 
 ### 2. flake.nix
 
@@ -260,6 +303,7 @@ Add a `vms` entry:
 "<vm>" = {
   vcpus     = 4
   memory    = "4096MiB"
+  disk_size = "100GiB"
   mac       = "52:54:00:aa:bb:cc"
   image_dir = "${local.stage}/<vm>.tar"
 };
