@@ -160,11 +160,11 @@
     },
     "systems-secrets": {
       "locked": {
-        "lastModified": 1796015645,
-        "narHash": "sha256-n6wAx+dU3qgNo5oT60Aaa2rXSFZFrWX0HPRqM3np9z8=",
+        "lastModified": 1796051707,
+        "narHash": "sha256-mc9msBRSySR8yBfa9bTDbgRJFI/PRk235htP3mvEICs=",
         "ref": "refs/heads/main",
-        "rev": "42bd128f9958958e2ef1d2be6e19a557b23695e8",
-        "revCount": 103,
+        "rev": "ff624c10e3dd617893bf976447022104f4156817",
+        "revCount": 104,
         "type": "git",
         "url": "https://code.rueb.dev/rueb/systems-secrets.git"
       },

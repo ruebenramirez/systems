@@ -35,7 +35,7 @@ in
   # (PROXY protocol) -> livekit and lk-jwt-service on loopback. TURN/TLS is the
   # one exception: HAProxy passes it through unencrypted so LiveKit terminates it.
 
-  sops.secrets.livekit-key = secretFile "livekit-ssdnodes-1" // {
+  sops.secrets.livekit-key = secretFile "livekit-server-ssdnodes-1" // {
     restartUnits = [ "livekit.service" "lk-jwt-service.service" ];
   };
 

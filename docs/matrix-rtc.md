@@ -82,7 +82,7 @@ The key pair is one line, `<keyname>: <secret>`, in a single file in
 `systems-secrets` that **both** services consume:
 
 ```
-secrets/livekit-ssdnodes-1.yaml   # one entry: lk-jwt-service: <secret>
+secrets/livekit-server-ssdnodes-1.yaml   # one entry: lk-jwt-service: <secret>
 ```
 
 Generate a pair, rekey the file for the ssdnodes-1 host key, bump the
