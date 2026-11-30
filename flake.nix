@@ -51,59 +51,8 @@
       # Helper function to create attribute sets for each system
       forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
 
-      # TEMP: drop once nixos-26.05 carries NixOS/nixpkgs@a2f6dfcf86 (revert of
-      # deno 2.9.8 / rusty-v8 150.4.0; rusty-v8 150.4.0 fails `gn gen`, exit 101).
-      # buildRustPackage freezes cargoDeps (fixed-output vendor drv) at call time;
-      # overriding cargoHash alone leaves the stale outputHash. Patch vendorStaging too.
-      deno-revert = final: prev: {
-        deno = (prev.deno.override {
-          librusty_v8 = prev.deno.passthru.librusty_v8.overrideAttrs (finalAttrs: prevAttrs: {
-            version = "149.3.0";
-            src = prevAttrs.src.override {
-              tag = "v149.3.0";
-              hash = "sha256-hQfSDpdQBeQrOerXi+fI6mGCXkFH2ro90eWZX7xcwjA=";
-            };
-            patches = builtins.filter (p: baseNameOf p != "c_additional_outputs.patch") prevAttrs.patches;
-            cargoHash = "sha256-ROz8f+o/OVNKSm4Hp1z4eCI2pmlNTUpBZ5447uvVXUk=";
-            cargoDeps = prevAttrs.cargoDeps.overrideAttrs (_: prevDeps: {
-              vendorStaging = prevDeps.vendorStaging.overrideAttrs (_: {
-                outputHash = "sha256-ROz8f+o/OVNKSm4Hp1z4eCI2pmlNTUpBZ5447uvVXUk=";
-              });
-            });
-          });
-        }).overrideAttrs (finalAttrs: prevAttrs: {
-          version = "2.8.3";
-          src = prevAttrs.src.override {
-            tag = "v2.8.3";
-            hash = "sha256-jOcIrZj+830XMZJcgTm0C4yDvk96dbW7RYGgyhLHS4Y=";
-          };
-          cargoHash = "sha256-QtCkmNXOrtl4T4NSESV7J3qiyKMwMOoa4oWfTZIJRMc=";
-          # buildRustPackage bakes buildFeatures into cargoBuildFeatures/
-          # cargoCheckFeatures at call time; overriding buildFeatures leaves the
-          # 2.9.8 "v8" feature in the cargo flags, which 2.8.3 lacks.
-          cargoBuildFeatures = [ "__vendored_zlib_ng" ];
-          cargoCheckFeatures = [ "__vendored_zlib_ng" ];
-          checkFlags = builtins.filter (f: f != "--skip=util::temp::test::test_ensure_secure_temp_parent_rejects_non_sticky_writable_dir") prevAttrs.checkFlags;
-          cargoDeps = prevAttrs.cargoDeps.overrideAttrs (_: prevDeps: {
-            vendorStaging = prevDeps.vendorStaging.overrideAttrs (_: {
-              outputHash = "sha256-QtCkmNXOrtl4T4NSESV7J3qiyKMwMOoa4oWfTZIJRMc=";
-            });
-          });
-        });
-      };
-
       # Drop-in place for nixpkgs backports; keep empty (stock nixpkgs goal).
-      overlays = [ deno-revert ];
-
-      # TEMP: drop once nixos-unstable carries NixOS/nixpkgs@92b03f1f2b.
-      # go 1.27.4 rejects -l:libcronet.a in #cgo LDFLAGS; upstream allows it explicitly.
-      sing-box-fix = final: prev: {
-        sing-box = prev.sing-box.overrideAttrs (finalAttrs: prevAttrs: {
-          env = prevAttrs.env // {
-            CGO_LDFLAGS_ALLOW = "-l:libcronet\\.a";
-          };
-        });
-      };
+      overlays = [ ];
 
       # Create nixpkgs for each system
       nixpkgsFor = forAllSystems (
@@ -122,7 +71,6 @@
         system:
         import nixpkgs-unstable {
           inherit system;
-          overlays = [ sing-box-fix ];
           config.allowUnfree = true;
         }
       );
