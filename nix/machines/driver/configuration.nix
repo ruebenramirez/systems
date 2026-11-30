@@ -18,7 +18,7 @@
       ./services/firewall.nix
       ./hardware-configuration.nix
       ./mtp-storage-access.nix
-      ./udev-rules/lofree-keyboard-udev-disable-thinkpad-keyboard.nix
+      ./udev-rules/external-keyboard-udev-disable-thinkpad-keyboard.nix
       ./udev-rules/xreal-udev-unplug-restart-kanshi.nix
     ];
 
