@@ -22,6 +22,7 @@
     ./srv/hosted-sites-backup-source.nix
     ./srv/matrix.nix
     ./srv/matrix-backup-source.nix
+    ./srv/matrix-rtc.nix
     ./srv/matrix-snapshot.nix
     ./srv/cloudflare-dns-token.nix
     ./srv/monicaandrueben.com-reverse-proxy.nix

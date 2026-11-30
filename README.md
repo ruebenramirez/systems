@@ -142,6 +142,7 @@ failure reporting is in [Alerting](docs/alerting.md#ci-notifications).
 - [Fleet keys: inventory, rotation, revocation](docs/fleet-keys.md)
 - [Host addressing](docs/host-addressing.md)
 - [Tailnet exit node](docs/tailnet-exit-node.md)
+- [MatrixRTC (Element Call)](docs/matrix-rtc.md)
 - [System flake activity chart](docs/system-flake-activity.md)
 - [Secrets](docs/secrets.md)
 - [Alerting](docs/alerting.md)

@@ -33,9 +33,13 @@
       "acme-order-renew-hy.rueb.dev.service"
       "acme-order-renew-inventory-demo.rueb.dev.service"
       "acme-order-renew-matrix.rueb.dev.service"
+      "acme-order-renew-matrix-rtc.rueb.dev.service"
       "acme-order-renew-monicaandrueben.com.service"
       "acme-order-renew-monicarosephotography.com.service"
+      "acme-order-renew-turn.rueb.dev.service"
       "continuwuity.service"
+      "lk-jwt-service.service"
+      "livekit.service"
       "matrix-snapshot.service"
       "sops-install-secrets.service"
     ];

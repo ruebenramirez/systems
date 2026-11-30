@@ -24,6 +24,13 @@
         server = "matrix.rueb.dev:443"; # 443 delegation
       };
 
+      # MatrixRTC (MSC4143): served on /_matrix/client/v1/rtc/transports and
+      # injected into the well-known client as org.matrix.msc4143.rtc_foci.
+      # The backend itself is ./matrix-rtc.nix.
+      matrix_rtc.foci = [
+        { type = "livekit"; livekit_service_url = "https://matrix-rtc.rueb.dev"; }
+      ];
+
       # Registration is closed; accounts are managed via `!admin users`.
       allow_registration = false;
     };
