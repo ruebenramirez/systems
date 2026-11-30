@@ -54,7 +54,7 @@ if ! pgrep -f Signal >/dev/null; then
     swaymsg "workspace 10; exec Signal &"
 fi
 
-if ! pgrep -f element-desktop >/dev/null; then
-    echo "Launching element-desktop..."
-    swaymsg "workspace 10; exec element-desktop &"
+if ! pgrep -f fluffychat >/dev/null; then
+    echo "Launching fluffychat..."
+    swaymsg "workspace 10; exec fluffychat &"
 fi
