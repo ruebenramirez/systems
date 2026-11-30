@@ -51,8 +51,30 @@
       # Helper function to create attribute sets for each system
       forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
 
-      # Drop-in place for nixpkgs backports; keep empty (stock nixpkgs goal).
-      overlays = [ ];
+      # TEMP: drop once FreshRSS stops building the SimplePie Locator when
+      # autodiscovery is off (upstream report TBD; see rueb/systems#160).
+      # FreshRSS/simplepie#98, shipped in FreshRSS 1.31.0, swapped Locator's HTML
+      # parse from DOMDocument::loadHTML to \Dom\HTMLDocument::createFromString --
+      # which, unlike the legacy call, is counted against PHP's memory_limit.
+      # SimplePie::init() builds a Locator on every fetch unless force_feed is
+      # set, and Locator::__construct parses the whole response body for a
+      # discovery check that FreshRSS (LOCATOR_NONE) never runs. A 16 MB feed then
+      # fatals actualize_script.php at PHP's 128M CLI default and takes every
+      # other feed down with it. Skipping the Locator under LOCATOR_NONE is what
+      # force_feed already does; this keeps the cache keys force_feed would move.
+      freshrss-lazy-locator = final: prev: {
+        freshrss = prev.freshrss.overrideAttrs (
+          finalAttrs: prevAttrs: {
+            postPatch = prevAttrs.postPatch + ''
+              substituteInPlace lib/simplepie/simplepie/src/SimplePie.php \
+                --replace 'if (!$this->force_feed) {' 'if (!$this->force_feed && $this->autodiscovery !== self::LOCATOR_NONE) {'
+            '';
+          }
+        );
+      };
+
+      # Drop-in place for nixpkgs backports.
+      overlays = [ freshrss-lazy-locator ];
 
       # Create nixpkgs for each system
       nixpkgsFor = forAllSystems (
@@ -70,7 +92,8 @@
       unstableFor = forAllSystems (
         system:
         import nixpkgs-unstable {
-          inherit system;
+          # freshrss (and anything else pinned to unstable) is patched from here.
+          inherit system overlays;
           config.allowUnfree = true;
         }
       );
