@@ -12,7 +12,6 @@
 
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
-  boot.growPartition = true;
 
   # Disk layout (disko)
   disko.memSize = 8192;

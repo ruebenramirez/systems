@@ -39,6 +39,11 @@ incus config set storage.images_volume local/incus-images
 Local state (`terraform.tfstate`) lives in this directory and is gitignored.
 Run on `xps17` as a user in `incus-admin`. `.terraform.lock.hcl` is committed.
 
+The state is **not** a full mirror of the fleet: instances created with
+`scripts/create-vm.sh` only enter it if they were `tofu import`ed afterwards,
+and that has not been kept up. Always run `tofu plan` first and treat any
+`+ create` for an instance that is already running as a stop signal.
+
 ## Adding a new VM
 
 Full guide: [Create a new VM](../docs/incus-vm-management.md#create-a-new-vm).

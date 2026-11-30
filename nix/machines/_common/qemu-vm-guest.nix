@@ -37,6 +37,13 @@
   # that don't import the full base profile.
   nix.settings.trusted-users = [ "rramirez" ];
 
+  # Growing a VM's disk after the fact is two independent NixOS knobs, and a
+  # guest needs both: `boot.growPartition` adds growpart.service (partition),
+  # `autoResize` adds the x-systemd.growfs mount option (filesystem). With only
+  # the first, a grown disk boots with a grown partition and a small filesystem.
+  boot.growPartition = true;
+  fileSystems."/".autoResize = true;
+
   # Incus guest agent: enables `incus exec`, file push and disk automount for VMs.
   virtualisation.incus.agent.enable = true;
 }

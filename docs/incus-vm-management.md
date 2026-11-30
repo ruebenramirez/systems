@@ -64,8 +64,17 @@ Edit the VM in [`tofu/locals.tf`](../tofu/locals.tf), then:
 
 ```sh
 cd ~/code/systems/tofu
-tofu plan && tofu apply
+tofu plan
 ```
+
+**Read that plan before applying it.** The state file in that directory is
+hand-maintained and does not track every VM — as of 2026-11-30 it holds only the
+k3s nodes, the storage pool and the profile — so a bare `tofu apply` will try to
+*create* `dev-vm-xps`, `download-vm-xps`, `forgejo-ci-runner-vm` and
+`hermes-vm-xps` from image tars that are mostly gone from
+`/devpool/incus-migration`. If the plan shows `+ create` for an instance that
+already exists, stop: either `tofu import` it, or narrow the apply with
+`-target=` to the resources you actually changed.
 
 `limits.memory` is a hard cap. `limits.cpu` changes may need a VM restart.
 Instances have `lifecycle { prevent_destroy = true }`, so a bad edit fails the
@@ -90,13 +99,14 @@ yes | parted ---pretend-input-tty /dev/sda resizepart 2 100%
 resize2fs /dev/sda2
 ```
 
-Rebooting grows the partition on its own (`growpart.service`, from
-`boot.growPartition`, runs at boot and succeeds when there is nothing to do),
-but never the filesystem: the root mount carries no `x-growfs` option, so
-`systemd-growfs-root.service` is never instantiated. `resize2fs` is needed on
-either path. `growpart` itself *is* installed — cloud-utils, pulled in by that
-same option — but only on `growpart.service`'s PATH, which is why the recipe
-above reaches for `parted`.
+Rebooting does both halves by itself: `growpart.service` (from
+`boot.growPartition`) grows the partition, and `systemd-growfs-root.service`
+(from `fileSystems."/".autoResize`, which adds the `x-systemd.growfs` mount
+option) grows the filesystem. Both are set for every guest in
+[`nix/machines/_common/qemu-vm-guest.nix`](../nix/machines/_common/qemu-vm-guest.nix),
+so the online recipe above is only needed when you cannot reboot. `growpart`
+itself *is* installed — cloud-utils, pulled in by `boot.growPartition` — but only
+on `growpart.service`'s PATH, which is why the recipe reaches for `parted`.
 
 ## Storage
 

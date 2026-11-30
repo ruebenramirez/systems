@@ -24,7 +24,6 @@
   my.openrouterFile = "openrouter-client-forgejo-ci-runner-vm";
 
   # Disk layout (disko); sized for the CI flake checkout and nix store growth.
-  boot.growPartition = true;
   disko.memSize = 8192;
   disko.imageBuilder.imageFormat = "qcow2";
   disko.devices.disk.main = {

@@ -23,7 +23,6 @@
   };
 
   # Disk layout (disko)
-  boot.growPartition = true;
   disko.memSize = 1024;
   disko.imageBuilder.imageFormat = "qcow2";
   disko.devices.disk.main = {

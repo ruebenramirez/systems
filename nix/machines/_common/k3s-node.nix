@@ -32,7 +32,6 @@
   config = {
     boot.loader.systemd-boot.enable = true;
     boot.loader.efi.canTouchEfiVariables = true;
-    boot.growPartition = true;
 
     disko.memSize = 8192;
     disko.imageBuilder.imageFormat = "qcow2";
