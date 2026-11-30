@@ -33,6 +33,7 @@
     ./srv/jellyfin.nix
     ./srv/mail-sync.nix
     ./srv/matrix-backup.nix
+    ./srv/mollysocket.nix
     ./srv/nginx.nix
     ./srv/podman-only.nix
     ./srv/postgresql.nix

@@ -142,16 +142,22 @@ the ten values are distinct headscale pre-auth keys and must stay per-host.
 <!-- BEGIN GENERATED: scripts/sops-map.sh --no-hosts -->
 | file | keys | consumers | recipients |
 |---|---|---|---|
-| `cloudflare-dns-client.yaml` | `cloudflare-token` | homeserver ssdnodes-1 | admin homeserver ssdnodes-1 |
+| `cloudflare-dns-client.yaml` | `cloudflare-token` | homeserver k3s-1 ssdnodes-1 | admin homeserver ssdnodes-1 k3s-1 k3s-2 k3s-3 |
+| `exit-node-monitor.yaml` | `gatus-exit-node-token` | k3s-1 k3s-2 k3s-3 | admin download-vm-xps k3s-1 k3s-2 k3s-3 |
 | `forgejo-client-forgejo-ci-runner-vm.yaml` | `forgejo_runner_token`, `forgejo_runner_uuid`, `forgejo_secrets_token` | forgejo-ci-runner-vm | admin forgejo-ci-runner-vm |
+| `forgejo-server-homeserver.yaml` | `forgejo-internal-token`, `forgejo-lfs-jwt-secret`, `forgejo-oauth2-jwt-secret`, `forgejo-smtp-password` | homeserver | admin homeserver |
 | `freshrss-server-homeserver.yaml` | `freshrss-pass` | homeserver | admin homeserver |
+| `harbor-shared.yaml` | `harbor-admin-password`, `harbor-core-secret-key`, `harbor-database-password` | k3s-1 k3s-2 k3s-3 | admin k3s-1 k3s-2 k3s-3 |
 | `hermes-agent-server-hermes-vm-xps.yaml` | `hermes-api-server-key`, `hermes-dashboard-basic-auth-password`, `hermes-dashboard-basic-auth-secret`, `hermes-dashboard-basic-auth-username` | hermes-vm-xps | admin hermes-vm-xps |
 | `hermes-backup-client-homeserver.yaml` | `hermes_backup_ssh_private_key` | homeserver | admin homeserver |
 | `hosted-sites-backup-client-homeserver.yaml` | `hosted_sites_backup_ssh_private_key` | homeserver | admin homeserver |
+| `k3s-shared.yaml` | `k3s-cluster-token` | k3s-1 k3s-2 k3s-3 | admin k3s-1 k3s-2 k3s-3 |
 | `mail-sync-server-homeserver.yaml` | `gmail_monicaandrueben`, `gmail_monicarosephotography`, `gmail_r37524370`, `gmail_ruebendev`, `gmail_ruebenramirez`, `gmail_ruebenramirezjr`, `stalwart_monica_monicarosephotography_com`, `stalwart_r3v2_rueb_dev`, `stalwart_us_monicaandrueben_com` | homeserver | admin homeserver |
 | `matrix-backup-client-homeserver.yaml` | `matrix_backup_ssh_private_key` | homeserver | admin homeserver |
 | `matrix-client-hermes-vm-xps.yaml` | `matrix-access-token`, `matrix-recovery-key` | hermes-vm-xps | admin hermes-vm-xps |
 | `matrix-server-ssdnodes-1.yaml` | `matrix-admin-access-token` | ssdnodes-1 | admin ssdnodes-1 |
+| `mollysocket-server-homeserver.yaml` | `mollysocket-env` | homeserver | admin homeserver |
+| `monitoring-shared.yaml` | `grafana-admin-password` | k3s-1 k3s-2 k3s-3 | admin k3s-1 k3s-2 k3s-3 |
 | `mullvad-client-download-vm-xps.yaml` | `wgnet_mullvad_conf` | download-vm-xps | admin download-vm-xps |
 | `nix-builder-client-dev-vm-xps.yaml` | `fwai0_builder_ssh_key` | dev-vm-xps | admin dev-vm-xps |
 | `nixdeploy-client-forgejo-ci-runner-vm.yaml` | `forgejo_runner_ssh_key` | forgejo-ci-runner-vm | admin forgejo-ci-runner-vm |
@@ -165,6 +171,8 @@ the ten values are distinct headscale pre-auth keys and must stay per-host.
 | `stalwart-server-homeserver.yaml` | `smtp2go_password`, `smtp2go_username`, `stalwart-api-key` | homeserver | admin homeserver |
 | `webmail-server-homeserver.yaml` | `bulwark-admin-password`, `bulwark-session-secret` | homeserver | admin homeserver |
 | `wireguard-client-homeserver.yaml` | `wgnet_home_conf` | homeserver | admin homeserver |
+| `wordpress-monicaandrueben-server-ssdnodes-1.yaml` | `monicaandrueben-auth-key`, `monicaandrueben-auth-salt`, `monicaandrueben-db-password`, `monicaandrueben-db-root-password`, `monicaandrueben-logged-in-key`, `monicaandrueben-logged-in-salt`, `monicaandrueben-nonce-key`, `monicaandrueben-nonce-salt`, `monicaandrueben-secure-auth-key`, `monicaandrueben-secure-auth-salt` | ssdnodes-1 | admin ssdnodes-1 |
+| `wordpress-monicarosephotography-server-ssdnodes-1.yaml` | `monicarosephotography-auth-key`, `monicarosephotography-auth-salt`, `monicarosephotography-db-password`, `monicarosephotography-db-root-password`, `monicarosephotography-logged-in-key`, `monicarosephotography-logged-in-salt`, `monicarosephotography-nonce-key`, `monicarosephotography-nonce-salt`, `monicarosephotography-secure-auth-key`, `monicarosephotography-secure-auth-salt` | ssdnodes-1 | admin ssdnodes-1 |
 
 <!-- END GENERATED -->
 
