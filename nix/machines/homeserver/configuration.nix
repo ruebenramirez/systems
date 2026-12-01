@@ -22,8 +22,8 @@
     ./srv/acme-wildcard.nix
     ./srv/alerting.nix
     ./srv/audiobookshelf.nix
-    ./srv/element-web.nix
     ./srv/firewall.nix
+    ./srv/fluffychat-web.nix
     ./srv/forgejo.nix
     ./srv/freshrss.nix
     ./srv/headscale-server.nix

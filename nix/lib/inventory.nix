@@ -190,7 +190,7 @@ rec {
     };
     chat = {
       host = "homeserver";
-      title = "Element Web";
+      title = "FluffyChat Web";
       group = "matrix";
       probe = {
         module = "http";

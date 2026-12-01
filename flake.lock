@@ -160,11 +160,11 @@
     },
     "systems-secrets": {
       "locked": {
-        "lastModified": 1796051707,
+        "lastModified": 1796102590,
         "narHash": "sha256-mc9msBRSySR8yBfa9bTDbgRJFI/PRk235htP3mvEICs=",
         "ref": "refs/heads/main",
-        "rev": "ff624c10e3dd617893bf976447022104f4156817",
-        "revCount": 104,
+        "rev": "88e0aab71aa8b2380e10113d2868e9ec1003f721",
+        "revCount": 106,
         "type": "git",
         "url": "https://code.rueb.dev/rueb/systems-secrets.git"
       },
