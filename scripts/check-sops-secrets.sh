@@ -46,7 +46,10 @@ fi
 [[ -f "$SECRETS_DIR/.sops.yaml" ]] || { echo "error: no .sops.yaml in $SECRETS_DIR" >&2; exit 2; }
 
 # ---------------------------------------------------------------------------
-# Declarations: host \t secret \t file, straight out of the evaluated configs.
+# Declarations: host \t key \t file, straight out of the evaluated configs.
+# The key, not the declaration name: sops-nix reads the key named by `key`,
+# which only defaults to the name, so two declarations of one file with
+# different names need `key` and the check has to follow it.
 # An eval failure is fatal: a config that will not evaluate must not read as
 # "declares nothing".
 # ---------------------------------------------------------------------------
@@ -58,8 +61,9 @@ if ! nix eval --raw --impure --expr "
       let
         secrets = flake.nixosConfigurations.\"\${n}\".config.sops.secrets or {};
         row = name: s:
-          if s.sopsFile == null then \"\${n}\t\${name}\t\"
-          else \"\${n}\t\${name}\t\${builtins.baseNameOf (toString s.sopsFile)}\";
+          let key = s.key or name; in
+          if s.sopsFile == null then \"\${n}\t\${key}\t\"
+          else \"\${n}\t\${key}\t\${builtins.baseNameOf (toString s.sopsFile)}\";
       in builtins.attrValues (builtins.mapAttrs row secrets);
   in builtins.concatStringsSep \"\n\" (builtins.concatMap rows names)
 " > /tmp/sops-declared.$$ 2>/tmp/sops-eval.err; then
