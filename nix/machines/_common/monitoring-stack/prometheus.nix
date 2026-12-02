@@ -51,7 +51,18 @@ let
         }
       ];
     }) inventory.probeTargetsByModule
-  ));
+  ))
+  ++ [
+    {
+      # The inference engines' own /metrics (inventory.inferenceEngines).
+      # Requests, tokens, queue depth and KV-pool state exist nowhere else:
+      # node_exporter sees the host, not what the engine served.
+      job_name = "inference-engines";
+      scrape_interval = "30s";
+      scrape_timeout = "10s";
+      static_configs = inventory.inferenceScrapeTargets;
+    }
+  ];
 
   # The alert set: one alert per failure mode worth being woken for, plus the
   # predictions that turn a slow problem into an early warning.
@@ -540,6 +551,75 @@ let
           # 62 GiB checkpoint with about 13 GiB of GTT in use, and a healthy
           # machine looks nearly empty there by design. Alerting on low GTT usage
           # reads a working host as a broken one (issue #888).
+        ];
+      }
+
+      # The engine's own telemetry, scraped from its /metrics endpoint (job
+      # "inference-engines", from inventory.inferenceEngines). Utilisation and
+      # VRAM stay un-alerted (see fleet-gpu); these cover what only the engine
+      # can see: liveness, queue depth, KV-pool starvation, and stalls the
+      # kernel driver puts on its GPU queues when host memory moves.
+      {
+        name = "fleet-inference";
+        rules = [
+          {
+            # Two halves: the scrape failing (engine process gone, port dead)
+            # and the engine's own liveness probe failing while it still serves
+            # /metrics. Either way every client pinned to this endpoint errors.
+            alert = "InferenceEngineDown";
+            expr = ''
+              up{job="inference-engines"} == 0
+                or (halogen:engine_up{job="inference-engines"} == 0)
+            '';
+            for = "2m";
+            labels = {
+              severity = "critical";
+              tier = "service";
+            };
+            annotations = {
+              summary = "Inference engine on {{ $labels.host }} is down";
+              description = "The engine's /metrics scrape fails or its own liveness probe reports down; agents pinned to this endpoint are erroring.";
+            };
+          }
+          {
+            alert = "InferenceQueueBacklog";
+            expr = ''halogen:queue_wait_longest_seconds{job="inference-engines"} > 30'';
+            for = "5m";
+            labels = {
+              severity = "warning";
+              tier = "service";
+            };
+            annotations = {
+              summary = "Requests waiting over 30s for a slot on {{ $labels.host }}";
+              description = "The longest queue wait has exceeded 30s for 5 minutes; the engine is saturated -- check KV-pool pressure and build bursts on {{ $labels.host }}.";
+            };
+          }
+          {
+            alert = "InferenceKVPoolStarved";
+            expr = ''halogen:kv_pool_waiting_for_room{job="inference-engines"} == 1'';
+            for = "5m";
+            labels = {
+              severity = "warning";
+              tier = "service";
+            };
+            annotations = {
+              summary = "Inference requests on {{ $labels.host }} are starved for KV-pool room";
+              description = "A request has been waiting for room in the KV pool for 5 minutes; sustained starvation means the pool is too small for the admitted reservations.";
+            };
+          }
+          {
+            alert = "InferenceGpuQueuesEvicted";
+            expr = ''increase(halogen:gpu_queues_evicted_seconds_total{job="inference-engines"}[15m]) > 60'';
+            for = "10m";
+            labels = {
+              severity = "warning";
+              tier = "service";
+            };
+            annotations = {
+              summary = "{{ $labels.host }} GPU queues held evicted {{ $value }}s in 15m";
+              description = "Host memory compaction/reclaim moved pages the GPU maps, stalling every in-flight request; usually a build burst -- see HalogenWeightsNotFullyResident for the memory side.";
+            };
+          }
         ];
       }
 

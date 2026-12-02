@@ -567,6 +567,23 @@ rec {
     // (if hosts.${h}.exitNode or false then { exit_node = "true"; } else { });
   }) monitoredHosts;
 
+  # Inference engines that expose their own Prometheus /metrics (halogen on
+  # fwai0: llama.cpp-compatible llamacpp:* plus halogen:* counters). Separate
+  # from node_exporter: different port, different metric families, and the
+  # engine-down alert keys on this job.
+  inferenceEngines = [
+    { host = "fwai0"; port = 8731; engine = "halogen"; }
+  ];
+
+  inferenceScrapeTargets = map (e: {
+    targets = [ "${tailnet.host e.host}:${toString e.port}" ];
+    labels = {
+      host = e.host;
+      instance = e.host;
+      engine = e.engine;
+    };
+  }) inferenceEngines;
+
   # Names used as Grafana dashboard template variables and Gatus groups.
   serviceGroups =
     let

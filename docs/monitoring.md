@@ -23,6 +23,7 @@ is **one edit there**, and the following all follow on the next deploy:
 | Generated | Consumer |
 |---|---|
 | `fleet-node-exporters` scrape job | Prometheus |
+| `inference-engines` scrape job (`inferenceEngines`) | Prometheus |
 | blackbox modules + probe jobs (`blackbox-http`, `blackbox-tcp`, `blackbox-imap`) | blackbox exporter |
 | status page endpoints, groups, and alert routing | Gatus |
 | `pushStatusEndpoints` → push-based (external) status tiles | Gatus, fed by the `exit-node-status-push` CronJob |
@@ -237,6 +238,28 @@ are gauges. Details that are load-bearing:
 $ ssh fwai0 'sudo systemctl start model-metrics && cat /var/lib/node_exporter/textfile/model.prom'
 $ curl -s fwai0.tailnet.rueb.dev:9100/metrics | grep halogen_weights
 ```
+
+## Engine metrics
+
+The engine itself is the only source for request-level telemetry, so it is
+scraped directly: halogen serves Prometheus text at `:8731/metrics` with
+llama.cpp-compatible `llamacpp:*` names plus its own `halogen:*` counters
+(requests, tokens, queue waits, KV-pool state, prompt cache, GPU-queue
+evictions). The scrape job is generated from `inferenceEngines` in
+`nix/lib/inventory.nix` — adding a second engine is one entry there.
+
+The `fleet-inference` alert group covers what only the engine can see:
+`InferenceEngineDown` (scrape dead or the engine's own liveness probe failing),
+`InferenceQueueBacklog`, `InferenceKVPoolStarved`, and
+`InferenceGpuQueuesEvicted` (host memory reclaim stalling the GPU's queues —
+the perf cliff a build burst walks the engine into). VRAM and GTT stay
+un-alerted per *GPU metrics* above; the residency cliff already pages through
+`HalogenWeightsNotFullyResident`.
+
+The **Halogen Inference** dashboard ties the three sources together in one
+screen: engine `/metrics` for load and latency, the textfile collectors for
+GPU/memory/residency, and NVMe health for what the drive does when residency
+fails.
 
 ## Exit-node metrics
 
@@ -588,9 +611,10 @@ turns into `452 Rate limit exceeded` on the notifications as well.
   is no cleartext listener and no HTTP→HTTPS redirect. Opening 80 would be an
   ACL change on the headscale side, and it buys a courtesy redirect for a
   preload-listed TLD that no browser will request.
-- **Dashboard per service** — the three dashboards are per-host and per-probe;
-  per-service drilldown is one hand-written dashboard away whenever a service
-  earns it.
+- **Dashboard per service** — the halogen inference stack has one
+  (`halogen-inference`, see *Engine metrics*); the remaining dashboards are
+  per-host and per-probe, and further per-service drilldown is one
+  hand-written dashboard away whenever a service earns it.
 - **Per-process GPU attribution** — the collector describes the card, not which
   container is holding the VRAM. ROCm's own `amdgpu_exporter` would give that,
   and with it a port, a firewall rule, a scrape job and a ROCm runtime on both

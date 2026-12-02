@@ -4,7 +4,8 @@
 # Two dashboards carry the drill-down the status page links into:
 #   fleet-host-health    ?var-host=<host>     one host's CPU/RAM/disk/IO/systemd
 #   fleet-service-probes ?var-service=<name>  one service's probes and cert age
-# Everything else is fleet-wide. Kubernetes-level dashboards (apiserver, etcd,
+# One is a per-service drill-down for the inference stack (halogen-inference);
+# everything else is fleet-wide. Kubernetes-level dashboards (apiserver, etcd,
 # scheduler, pods/nodes) ship with kube-prometheus-stack and are not duplicated
 # here.
 { inventory }:
@@ -1016,6 +1017,473 @@ let
     ++ zfsPanels;
   };
 
+  # Per-service drill-down for the halogen inference stack on fwai0: the
+  # engine's own /metrics (requests, tokens, queue, KV pool, prompt cache)
+  # beside the GPU, residency and NVMe series the textfile collectors export.
+  # Every panel is host-scoped by $host so a second engine inherits it.
+  halogenInference = dashboard {
+    uid = "halogen-inference";
+    title = "Halogen Inference";
+    description = "One screen for the inference stack: what the engine served, how the GPU and memory track it, and what the model drive does when residency fails.";
+    varList = [
+      (queryVar "host" "label_values(up{job=\"inference-engines\"}, host)" "Engine host")
+    ];
+    panels = [
+      (row 50 "Engine" 0)
+      (stat {
+        id = 1;
+        title = "Engine up";
+        x = 0;
+        y = 1;
+        expr = ''up{job="inference-engines", host="$host"}'';
+        threshold = [
+          { color = "red"; }
+          { color = "green"; }
+        ];
+      })
+      (stat {
+        id = 2;
+        title = "Requests / min";
+        x = 4;
+        y = 1;
+        expr = ''sum(rate(halogen:requests_total{host="$host"}[5m])) * 60'';
+      })
+      (stat {
+        id = 3;
+        title = "Decode tok/s";
+        x = 8;
+        y = 1;
+        expr = ''llamacpp:predicted_tokens_seconds{host="$host"}'';
+      })
+      (stat {
+        id = 4;
+        title = "GPU util";
+        unit = "percent";
+        min = 0;
+        max = 100;
+        x = 12;
+        y = 1;
+        expr = ''gpu_utilization_percent{host="$host"}'';
+      })
+      (stat {
+        id = 5;
+        title = "KV cache used";
+        unit = "percentunit";
+        min = 0;
+        max = 1;
+        x = 16;
+        y = 1;
+        expr = ''llamacpp:kv_cache_usage_ratio{host="$host"}'';
+      })
+      (stat {
+        id = 6;
+        title = "Longest queue wait";
+        unit = "s";
+        x = 20;
+        y = 1;
+        threshold = [
+          { color = "green"; }
+          {
+            color = "orange";
+            value = 30;
+          }
+          {
+            color = "red";
+            value = 60;
+          }
+        ];
+        expr = ''halogen:queue_wait_longest_seconds{host="$host"}'';
+      })
+
+      (row 51 "Requests" 5)
+      (ts {
+        id = 7;
+        title = "Request rate";
+        unit = "reqps";
+        x = 0;
+        y = 6;
+        w = 8;
+        legend = "completed";
+        expr = ''sum(rate(halogen:requests_total{host="$host"}[5m]))'';
+      })
+      (ts {
+        id = 8;
+        title = "In flight / deferred";
+        x = 8;
+        y = 6;
+        w = 8;
+        legend = "processing";
+        expr = ''llamacpp:requests_processing{host="$host"}'';
+        extraTargets = [
+          {
+            expr = ''llamacpp:requests_deferred{host="$host"}'';
+            legendFormat = "deferred";
+            refId = "B";
+          }
+        ];
+      })
+      (ts {
+        id = 9;
+        title = "Queue churn";
+        x = 16;
+        y = 6;
+        w = 8;
+        legend = "waited for a slot";
+        expr = ''rate(halogen:queue_waited_total{host="$host"}[5m])'';
+        extraTargets = [
+          {
+            expr = ''rate(halogen:queue_gave_up_total{host="$host"}[5m])'';
+            legendFormat = "gave up waiting";
+            refId = "B";
+          }
+        ];
+      })
+      (ts {
+        id = 10;
+        title = "Wait seconds";
+        unit = "s";
+        x = 0;
+        y = 14;
+        w = 8;
+        legend = "longest wait now";
+        expr = ''halogen:queue_wait_longest_seconds{host="$host"}'';
+        extraTargets = [
+          {
+            expr = ''halogen:busy_for_seconds{host="$host"}'';
+            legendFormat = "oldest request running";
+            refId = "B";
+          }
+        ];
+      })
+      (ts {
+        id = 11;
+        title = "KV pool starved (1 = waiting for room)";
+        min = 0;
+        max = 1;
+        x = 8;
+        y = 14;
+        w = 8;
+        legend = "waiting for room";
+        expr = ''halogen:kv_pool_waiting_for_room{host="$host"}'';
+      })
+      (ts {
+        id = 12;
+        title = "KV pool (tokens / positions)";
+        x = 16;
+        y = 14;
+        w = 8;
+        legend = "held";
+        expr = ''llamacpp:kv_cache_tokens{host="$host"}'';
+        extraTargets = [
+          {
+            expr = ''halogen:kv_pool_reserved_tokens{host="$host"}'';
+            legendFormat = "reserved";
+            refId = "B";
+          }
+          {
+            expr = ''halogen:kv_pool_positions{host="$host"}'';
+            legendFormat = "pool size";
+            refId = "C";
+          }
+        ];
+      })
+
+      (row 52 "Throughput & latency" 22)
+      (ts {
+        id = 13;
+        title = "Token throughput (counters)";
+        x = 0;
+        y = 23;
+        w = 8;
+        legend = "prompt";
+        expr = ''rate(llamacpp:prompt_tokens_total{host="$host"}[5m])'';
+        extraTargets = [
+          {
+            expr = ''rate(llamacpp:tokens_predicted_total{host="$host"}[5m])'';
+            legendFormat = "generated";
+            refId = "B";
+          }
+        ];
+      })
+      (ts {
+        id = 14;
+        title = "Engine-reported rates (since last scrape)";
+        x = 8;
+        y = 23;
+        w = 8;
+        legend = "prompt tok/s";
+        expr = ''llamacpp:prompt_tokens_seconds{host="$host"}'';
+        extraTargets = [
+          {
+            expr = ''llamacpp:predicted_tokens_seconds{host="$host"}'';
+            legendFormat = "generated tok/s";
+            refId = "B";
+          }
+        ];
+      })
+      (ts {
+        id = 15;
+        title = "Seconds per token (derived)";
+        unit = "s";
+        x = 16;
+        y = 23;
+        w = 8;
+        legend = "prefill";
+        expr = ''rate(llamacpp:prompt_seconds_total{host="$host"}[5m]) / rate(llamacpp:prompt_tokens_total{host="$host"}[5m])'';
+        extraTargets = [
+          {
+            expr = ''rate(llamacpp:tokens_predicted_seconds_total{host="$host"}[5m]) / rate(llamacpp:tokens_predicted_total{host="$host"}[5m])'';
+            legendFormat = "decode";
+            refId = "B";
+          }
+        ];
+      })
+      (ts {
+        id = 16;
+        title = "Draft acceptance";
+        unit = "percentunit";
+        min = 0;
+        max = 1;
+        x = 0;
+        y = 31;
+        w = 8;
+        legend = "accepted";
+        expr = ''rate(halogen:draft_tokens_accepted_total{host="$host"}[5m]) / rate(halogen:draft_tokens_total{host="$host"}[5m])'';
+      })
+      (ts {
+        id = 17;
+        title = "Prompt cache hit rate";
+        unit = "percentunit";
+        min = 0;
+        max = 1;
+        x = 8;
+        y = 31;
+        w = 8;
+        legend = "hit rate";
+        expr = ''rate(halogen:cache_hits_total{host="$host"}[5m]) / (rate(halogen:cache_hits_total{host="$host"}[5m]) + rate(halogen:cache_misses_total{host="$host"}[5m]))'';
+      })
+      (ts {
+        id = 18;
+        title = "Prompt cache size";
+        unit = "bytes";
+        x = 16;
+        y = 31;
+        w = 8;
+        legend = "memory tier";
+        expr = ''halogen:cache_bytes{host="$host"}'';
+        extraTargets = [
+          {
+            expr = ''halogen:cache_disk_bytes{host="$host"}'';
+            legendFormat = "disk tier";
+            refId = "B";
+          }
+        ];
+      })
+
+      (row 53 "GPU" 39)
+      (ts {
+        id = 19;
+        title = "GPU utilisation";
+        unit = "percent";
+        min = 0;
+        max = 100;
+        x = 0;
+        y = 40;
+        w = 8;
+        legend = "{{gpu}}";
+        expr = ''gpu_utilization_percent{host="$host"}'';
+      })
+      (ts {
+        id = 20;
+        title = "GPU memory by pool";
+        unit = "bytes";
+        min = 0;
+        x = 8;
+        y = 40;
+        w = 8;
+        legend = "{{pool}}";
+        expr = ''gpu_memory_pool_used_bytes{host="$host"}'';
+      })
+      (ts {
+        id = 21;
+        title = "GPU memory used (VRAM + GTT)";
+        unit = "percentunit";
+        min = 0;
+        max = 1;
+        x = 16;
+        y = 40;
+        w = 8;
+        legend = "{{gpu}}";
+        expr = ''gpu_memory_used_bytes{host="$host"} / gpu_memory_total_bytes{host="$host"}'';
+      })
+      (ts {
+        id = 22;
+        title = "GPU power";
+        unit = "watt";
+        min = 0;
+        x = 0;
+        y = 48;
+        w = 8;
+        legend = "{{gpu}}";
+        expr = ''gpu_power_watts{host="$host"}'';
+      })
+      (ts {
+        id = 23;
+        title = "GPU temperature";
+        unit = "celsius";
+        min = 0;
+        x = 8;
+        y = 48;
+        w = 8;
+        legend = "{{gpu}}";
+        expr = ''gpu_temperature_celsius{host="$host"}'';
+      })
+      (ts {
+        id = 24;
+        title = "GPU queue eviction stalls (15m)";
+        unit = "s";
+        min = 0;
+        x = 16;
+        y = 48;
+        w = 8;
+        legend = "evicted seconds";
+        expr = ''increase(halogen:gpu_queues_evicted_seconds_total{host="$host"}[15m])'';
+      })
+
+      (row 54 "System memory & model residency" 56)
+      (ts {
+        id = 25;
+        title = "System memory";
+        unit = "bytes";
+        x = 0;
+        y = 57;
+        w = 8;
+        legend = "used";
+        expr = ''node_memory_MemTotal_bytes{host="$host"} - node_memory_MemAvailable_bytes{host="$host"}'';
+        extraTargets = [
+          {
+            expr = ''node_memory_MemAvailable_bytes{host="$host"}'';
+            legendFormat = "available";
+            refId = "B";
+          }
+        ];
+      })
+      (ts {
+        id = 26;
+        title = "Engine memory";
+        unit = "bytes";
+        x = 8;
+        y = 57;
+        w = 8;
+        legend = "RSS";
+        expr = ''halogen_rss_bytes{host="$host"}'';
+        extraTargets = [
+          {
+            expr = ''halogen_mlocked_bytes{host="$host"}'';
+            legendFormat = "mlocked";
+            refId = "B";
+          }
+        ];
+      })
+      (ts {
+        id = 27;
+        title = "Checkpoint residency (gap = eviction)";
+        unit = "bytes";
+        x = 16;
+        y = 57;
+        w = 8;
+        legend = "mapped";
+        expr = ''halogen_weights_mapped_bytes{host="$host"}'';
+        extraTargets = [
+          {
+            expr = ''halogen_weights_resident_bytes{host="$host"}'';
+            legendFormat = "resident";
+            refId = "B";
+          }
+          {
+            expr = ''halogen_weights_mapped_bytes{host="$host"} - halogen_weights_resident_bytes{host="$host"}'';
+            legendFormat = "evicted gap";
+            refId = "C";
+          }
+        ];
+      })
+      (ts {
+        id = 28;
+        title = "Major faults (model off the drive)";
+        x = 0;
+        y = 65;
+        w = 8;
+        legend = "major faults/s";
+        expr = ''rate(halogen_major_faults_total{host="$host"}[5m])'';
+      })
+      (ts {
+        id = 29;
+        title = "Lookup-table worst read (absence = healthy)";
+        unit = "s";
+        x = 8;
+        y = 65;
+        w = 8;
+        legend = "worst read";
+        expr = ''halogen_table_lookup_seconds{host="$host"}'';
+      })
+      (ts {
+        id = 30;
+        title = "NVMe read throughput";
+        unit = "Bps";
+        x = 16;
+        y = 65;
+        w = 8;
+        legend = "read";
+        expr = ''rate(nvme_data_units_read_bytes{host="$host"}[15m])'';
+      })
+      (ts {
+        id = 31;
+        title = "NVMe endurance";
+        unit = "percent";
+        min = 0;
+        x = 0;
+        y = 73;
+        w = 8;
+        legend = "percentage used";
+        expr = ''nvme_percentage_used{host="$host"}'';
+        extraTargets = [
+          {
+            expr = ''nvme_available_spare_percent{host="$host"}'';
+            legendFormat = "available spare";
+            refId = "B";
+          }
+        ];
+      })
+      (ts {
+        id = 32;
+        title = "NVMe temperature";
+        unit = "celsius";
+        min = 0;
+        x = 8;
+        y = 73;
+        w = 8;
+        legend = "{{device}}";
+        expr = ''nvme_temperature_celsius{host="$host"}'';
+      })
+      (ts {
+        id = 33;
+        title = "NVMe errors";
+        x = 16;
+        y = 73;
+        w = 8;
+        legend = "media errors";
+        expr = ''nvme_media_errors_total{host="$host"}'';
+        extraTargets = [
+          {
+            expr = ''nvme_unsafe_shutdowns_total{host="$host"}'';
+            legendFormat = "unsafe shutdowns";
+            refId = "B";
+          }
+        ];
+      })
+    ];
+  };
+
   # One ConfigMap per dashboard, in the shape the grafana sidecar discovers.
   toConfigMap = dash: {
     apiVersion = "v1";
@@ -1037,4 +1505,5 @@ map toConfigMap [
   hostHealth
   serviceProbes
   overview
+  halogenInference
 ]
