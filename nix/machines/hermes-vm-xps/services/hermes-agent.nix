@@ -154,7 +154,7 @@ in
       API_SERVER_ENABLED = "true";
       API_SERVER_HOST = "0.0.0.0";
       MATRIX_HOMESERVER = "https://matrix.rueb.dev";
-      MATRIX_ALLOWED_USERS = "@r3v2:matrix.rueb.dev,@moni:matrix.rueb.dev";
+      MATRIX_ALLOWED_USERS = "@r3v2:matrix.rueb.dev";
       MATRIX_ALLOWED_ROOMS = matrixRoom;
       MATRIX_REQUIRE_MENTION = "true";
       MATRIX_E2EE_MODE = "required";
@@ -209,7 +209,7 @@ in
     let
       plain = {
         MATRIX_HOMESERVER = "https://matrix.rueb.dev";
-        MATRIX_ALLOWED_USERS = "@r3v2:matrix.rueb.dev,@moni:matrix.rueb.dev";
+        MATRIX_ALLOWED_USERS = "@r3v2:matrix.rueb.dev";
         MATRIX_ALLOWED_ROOMS = matrixRoom;
         MATRIX_REQUIRE_MENTION = "true";
         MATRIX_E2EE_MODE = "required";
