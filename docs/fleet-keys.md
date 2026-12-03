@@ -25,6 +25,7 @@ by `scripts/check-sops-secrets.sh` and nothing fails loudly if they drift.
 | sops age key (`~/.ssh/id_ed25519.age`) | admin workstation only, **not in the repo**; backup copy in 1Password | every file's recipient list | Decrypts every host's secrets | All secrets at once. Guard this one like the deploy key. |
 | syncoid replication key | **not in sops** — `/persist/secrets/syncoid-replication/id_ed25519_nop` on `pi-syncoid-target`, owned by user `syncoid` | `rramirez@homeserver` authorized_keys | ZFS read of `tank/data` | Backup data disclosure. Note it is a *no-passphrase* key sitting outside sops management. |
 | `hermes` container key | **not in sops** — `/var/lib/hermes/.ssh/id_ed25519` on `hermes-vm-xps` (bind-mounted into the container as `~/.ssh`). Also copied into the homeserver backup by `hermes-backup-source.nix`. | `hermes` on **hermes-vm-xps only** | **NOPASSWD sudo ALL** on that VM | Root on `hermes-vm-xps`. The agent runs as root with `--network=host`, so a compromised agent already holds this key, and the backup set now holds it too. |
+| `kenny_ops_ssh_key` (`kenny-ops-ssh-key`) | sops secret, `systems-secrets/secrets/kenny-client-hermes-vm-xps.yaml`, rendered to `/run/secrets` on `hermes-vm-xps` and bind-mounted into the container as `~/.ssh/id_ed25519_dev-vm-xps` | `rramirez` on **dev-vm-xps only** | **NOPASSWD sudo ALL** on that VM, but `from="100.64.0.14"` pins it to `hermes-vm-xps`'s tailnet address | Root on `dev-vm-xps`, and only reachable from `hermes-vm-xps`: a copy taken off that host cannot authenticate. Never on persistent disk, so it is not in the homeserver backup the way the hermes container key is. |
 | host SSH keys | `/persist/etc/ssh/` on each host | peers' `known_hosts` | Server identity | Trust corruption; see `docs/host-addressing.md` for the pinned pins. |
 
 > **Unverified claim in this table:** the `no interactive shell` column for
@@ -109,6 +110,41 @@ The container's `HOME` is `/root`, so `~/.ssh` only resolves to this key because
 mount is ever dropped the agent silently goes back to writing keys into the
 overlay, and they are destroyed on the next rebuild — which looks exactly like a
 bad key.
+
+### `kenny_ops_ssh_key` (Kenny → dev-vm-xps)
+
+Kenny is the Ops Hermes profile on `hermes-vm-xps`; this is his key into
+`dev-vm-xps`. Unlike the hermes container key it **is** in sops, because the
+host can decrypt it and hand it to the container, which keeps it off the
+persistent disk and out of the homeserver backup set.
+
+Known deviation from the hermes-vm-xps principle that a machine credential should
+not sit on a human wheel identity: this one authorises `rramirez`, not a
+dedicated account. Accepted deliberately — Kenny needs the human's dev
+environment as it is — but it means revoking Kenny is a key rotation and not a
+disabled account, and `rramirez` on `dev-vm-xps` now has two credentials that
+grant it root.
+
+1. Generate: `ssh-keygen -t ed25519 -N '' -C kenny-ops-agent@hermes-vm-xps -f /tmp/kenny_key`
+2. Update the public half in `nix/machines/dev-vm-xps/configuration.nix`
+   (`users.users.rramirez.openssh.authorizedKeys.keys`) — keep the
+   `from="100.64.0.14"` prefix, and update it if headscale ever reallocates
+   `hermes-vm-xps`'s address (`getent hosts hermes-vm-xps.tailnet.rueb.dev`).
+3. Re-encrypt `systems-secrets/secrets/kenny-client-hermes-vm-xps.yaml` with the
+   new private half under the same `kenny-ops-ssh-key` key, push, bump the
+   `systems` flake lock on `systems-secrets`, then deploy **both** hosts —
+   `hermes-vm-xps` to place the new private half, `dev-vm-xps` to trust the new
+   public half. Order matters: deploy the secret holder first or Kenny loses
+   access mid-rotation.
+4. Verify from inside the container:
+
+   ```sh
+   sudo podman exec hermes ssh -o BatchMode=yes -i ~/.ssh/id_ed25519_dev-vm-xps \
+     rramirez@dev-vm-xps.tailnet.rueb.dev 'sudo -n id'
+   ```
+
+The `from=` pin is the only thing containing this key, so treat a dropped
+`from=` in a diff as a privilege escalation, not a formatting change.
 
 ### Editing sops files
 

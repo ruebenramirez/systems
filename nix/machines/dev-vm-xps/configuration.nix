@@ -84,7 +84,14 @@
     isNormalUser = true;
     uid = 1000;
     extraGroups = [ "audio" "networkmanager" "sound" "wheel" ];
-    openssh.authorizedKeys.keys = [ "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAkQS5ohCDizq24WfDgP/dEOonD/0WfrI0EAZFCyS0Ea" ];
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAkQS5ohCDizq24WfDgP/dEOonD/0WfrI0EAZFCyS0Ea"
+      # Kenny, the hermes Ops agent on hermes-vm-xps. Pinned to that host's
+      # tailnet address, so a leaked copy cannot authenticate from anywhere else;
+      # the private half is sops secret `kenny-ops-ssh-key` on hermes-vm-xps.
+      # Still grants wheel, so it is root-equivalent on this host.
+      "from=\"100.64.0.14\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFat3VdQVy3GW4udKpQ0Lc7VyULnRpxnHGeVJr+ejlEn"
+    ];
   };
   security.sudo.wheelNeedsPassword = false;
 

@@ -95,6 +95,17 @@ in
     openrouter-api-key = secretFile "openrouter-client-hermes-vm-xps";
     matrix-access-token = secretFile "matrix-client-hermes-vm-xps";
     matrix-recovery-key = secretFile "matrix-client-hermes-vm-xps";
+    # Kenny's outbound SSH key for dev-vm-xps. Rendered to tmpfs, never to
+    # /var/lib/hermes, so it stays out of the homeserver backup that rsyncs that
+    # directory. The dev-vm-xps authorized_keys entry pins this key to this
+    # host's tailnet address, so a copy taken elsewhere cannot authenticate.
+    # restartUnits because a rotation rewrites the file the container bind-mounts.
+    kenny-ops-ssh-key = (secretFile "kenny-client-hermes-vm-xps") // {
+      uid = 10000;
+      gid = 10000;
+      mode = "0400";
+      restartUnits = [ "podman-hermes.service" ];
+    };
   };
 
   sops.templates."hermes-managed-config" = {
@@ -148,6 +159,9 @@ in
       # ~/.ssh must live on the persistent dir or the overlay wipes it each
       # rebuild; must follow the /opt/data mount to win on the subpath.
       "/var/lib/hermes/.ssh:/root/.ssh"
+      # Ordered after the directory mount above so it lands inside it. Read-only:
+      # the agent must not be able to overwrite its own credential in place.
+      "${config.sops.secrets.kenny-ops-ssh-key.path}:/root/.ssh/id_ed25519_dev-vm-xps:ro"
     ];
     environment = {
       HERMES_DASHBOARD = "1";
