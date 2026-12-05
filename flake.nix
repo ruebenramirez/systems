@@ -73,22 +73,8 @@
         );
       };
 
-      # TEMP: drop once the nixos-26.05 channel carries NixOS/nixpkgs@71a883cc3.
-      # matrix-continuwuity_latest 26.11 uses Option/Result::map_or_default, unstable
-      # in 26.05's rustc; this backport gates the feature and bootstraps stable rustc.
-      # Guarded because the package no longer exists in nixpkgs-unstable.
-      matrix-continuwuity-latest-fix = final: prev:
-        prev.lib.optionalAttrs (prev ? matrix-continuwuity_latest) {
-          matrix-continuwuity_latest = prev.matrix-continuwuity_latest.overrideAttrs (
-            finalAttrs: prevAttrs: {
-              patches = (prevAttrs.patches or [ ]) ++ [ ./nix/patches/matrix-continuwuity-latest-add-feature.patch ];
-              env = (prevAttrs.env or { }) // { RUSTC_BOOTSTRAP = 1; };
-            }
-          );
-        };
-
       # Drop-in place for nixpkgs backports.
-      overlays = [ freshrss-lazy-locator matrix-continuwuity-latest-fix ];
+      overlays = [ freshrss-lazy-locator ];
 
       # Create nixpkgs for each system
       nixpkgsFor = forAllSystems (
