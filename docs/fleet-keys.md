@@ -25,7 +25,7 @@ by `scripts/check-sops-secrets.sh` and nothing fails loudly if they drift.
 | sops age key (`~/.ssh/id_ed25519.age`) | admin workstation only, **not in the repo**; backup copy in 1Password | every file's recipient list | Decrypts every host's secrets | All secrets at once. Guard this one like the deploy key. |
 | syncoid replication key | **not in sops** — `/persist/secrets/syncoid-replication/id_ed25519_nop` on `pi-syncoid-target`, owned by user `syncoid` | `rramirez@homeserver` authorized_keys | ZFS read of `tank/data` | Backup data disclosure. Note it is a *no-passphrase* key sitting outside sops management. |
 | `hermes` container key | **not in sops** — `/var/lib/hermes/.ssh/id_ed25519` on `hermes-vm-xps` (bind-mounted into the container as `~/.ssh`). Also copied into the homeserver backup by `hermes-backup-source.nix`. | `hermes` on **hermes-vm-xps only** | **NOPASSWD sudo ALL** on that VM | Root on `hermes-vm-xps`. The agent runs as root with `--network=host`, so a compromised agent already holds this key, and the backup set now holds it too. |
-| `kenny_ops_ssh_key` (`kenny-ops-ssh-key`) | sops secret, `systems-secrets/secrets/kenny-client-hermes-vm-xps.yaml`, rendered to `/run/secrets` on `hermes-vm-xps` and bind-mounted into the container as `~/.ssh/id_ed25519_dev-vm-xps` | `rramirez` on **dev-vm-xps only** | **NOPASSWD sudo ALL** on that VM, but `from="100.64.0.14"` pins it to `hermes-vm-xps`'s tailnet address | Root on `dev-vm-xps`, and only reachable from `hermes-vm-xps`: a copy taken off that host cannot authenticate. Never on persistent disk, so it is not in the homeserver backup the way the hermes container key is. |
+| `kenny_ops_ssh_key` (`kenny-ops-ssh-key`) | sops secret, `systems-secrets/secrets/kenny-client-hermes-vm-xps.yaml`, rendered to `/run/secrets` on `hermes-vm-xps` and bind-mounted read-only into the container at `/opt/data/.ssh/id_ed25519_dev-vm-xps`, which is the agent's real `~/.ssh` (uid 10000, `HOME=/opt/data`) | `rramirez` on **dev-vm-xps only** | **NOPASSWD sudo ALL** on that VM, but `from="100.64.0.14"` pins it to `hermes-vm-xps`'s tailnet address | Root on `dev-vm-xps`, and only reachable from `hermes-vm-xps`: a copy taken off that host cannot authenticate. Never on persistent disk, so it is not in the homeserver backup the way the hermes container key is. |
 | host SSH keys | `/persist/etc/ssh/` on each host | peers' `known_hosts` | Server identity | Trust corruption; see `docs/host-addressing.md` for the pinned pins. |
 
 > **Unverified claim in this table:** the `no interactive shell` column for
@@ -136,12 +136,24 @@ grant it root.
    `hermes-vm-xps` to place the new private half, `dev-vm-xps` to trust the new
    public half. Order matters: deploy the secret holder first or Kenny loses
    access mid-rotation.
-4. Verify from inside the container:
+4. Verify **as uid 10000**, not as root:
 
    ```sh
-   sudo podman exec hermes ssh -o BatchMode=yes -i ~/.ssh/id_ed25519_dev-vm-xps \
+   sudo podman exec --user 10000 hermes ssh -o BatchMode=yes \
+     -i /opt/data/.ssh/id_ed25519_dev-vm-xps \
      rramirez@dev-vm-xps.tailnet.rueb.dev 'sudo -n id'
    ```
+
+   Plain `podman exec hermes` lands as the image's default user, root, and root
+   can read almost anything — so it passes even when the agent itself cannot. The
+   first cut of this mount pointed at `/root/.ssh`, which is 0700 and untraversable
+   by uid 10000, and a root-mode test waved it through.
+
+A rotation does not reach a running container on its own: the bind mount holds the
+inode it resolved at container creation, so once sops re-renders the file the
+mount points at a deleted inode (`//deleted` in `/proc/self/mountinfo`, link count
+0) still serving the old key. `restartUnits` on the secret is what re-binds it;
+confirm it fired before trusting a rotation.
 
 The `from=` pin is the only thing containing this key, so treat a dropped
 `from=` in a diff as a privilege escalation, not a formatting change.

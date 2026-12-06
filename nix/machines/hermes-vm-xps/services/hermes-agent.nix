@@ -95,10 +95,9 @@ in
     openrouter-api-key = secretFile "openrouter-client-hermes-vm-xps";
     matrix-access-token = secretFile "matrix-client-hermes-vm-xps";
     matrix-recovery-key = secretFile "matrix-client-hermes-vm-xps";
-    # Kenny's outbound SSH key for dev-vm-xps. Rendered to tmpfs, never to
-    # /var/lib/hermes, so it stays out of the homeserver backup that rsyncs that
-    # directory. The dev-vm-xps authorized_keys entry pins this key to this
-    # host's tailnet address, so a copy taken elsewhere cannot authenticate.
+    # Kenny's outbound SSH key for dev-vm-xps. Owned 10000:10000 because that is
+    # the uid every agent process runs as; `podman exec` lands as root, which is
+    # why testing as root proves nothing about what the agent can read.
     # restartUnits because a rotation rewrites the file the container bind-mounts.
     kenny-ops-ssh-key = (secretFile "kenny-client-hermes-vm-xps") // {
       uid = 10000;
@@ -159,9 +158,12 @@ in
       # ~/.ssh must live on the persistent dir or the overlay wipes it each
       # rebuild; must follow the /opt/data mount to win on the subpath.
       "/var/lib/hermes/.ssh:/root/.ssh"
-      # Ordered after the directory mount above so it lands inside it. Read-only:
-      # the agent must not be able to overwrite its own credential in place.
-      "${config.sops.secrets.kenny-ops-ssh-key.path}:/root/.ssh/id_ed25519_dev-vm-xps:ro"
+      # The agent's HOME is /opt/data, so this is its real ~/.ssh -- the same
+      # directory its working id_ed25519 already sits in. Mounting under /root
+      # instead left it unreachable: /root is 0700 and uid 10000 cannot traverse
+      # it, so the key was unreadable to everything that needed it. Read-only so
+      # the agent cannot overwrite its own credential in place.
+      "${config.sops.secrets.kenny-ops-ssh-key.path}:/opt/data/.ssh/id_ed25519_dev-vm-xps:ro"
     ];
     environment = {
       HERMES_DASHBOARD = "1";
@@ -191,7 +193,15 @@ in
     # A profile that starts un-pinned runs whatever the provider catalog
     # happens to lead with, so a pin that cannot be written stops the gateway
     # rather than silently spending on the wrong model.
-    requires = [ "hermes-profile-env-sync.service" "hermes-model-pin.service" ];
+    # `after` alone does not guarantee the secret exists: without a hard
+    # dependency the container could be created while sops was still rendering,
+    # and podman then fabricates a 0-byte file for a missing bind source -- which
+    # is exactly the placeholder left at /var/lib/hermes/.ssh on the first deploy.
+    requires = [
+      "hermes-profile-env-sync.service"
+      "hermes-model-pin.service"
+      "sops-install-secrets.service"
+    ];
     serviceConfig.RestartSec = "10s";
   };
 
