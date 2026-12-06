@@ -2,6 +2,7 @@
 
 let
   opencode = pkgs.callPackage ../../pkgs/opencode/package.nix { };
+  grafanaTui = pkgs.callPackage ../../pkgs/grafana-tui/package.nix { };
 in
 {
   imports = [
@@ -23,6 +24,7 @@ in
   config = {
     environment.systemPackages = with pkgs; [
       harlequin # SQL TUI
+      grafanaTui # Grafana dashboard TUI
       hugo
 
       # agentic dev workflow tools
