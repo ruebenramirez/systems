@@ -152,8 +152,20 @@ grant it root.
 A rotation does not reach a running container on its own: the bind mount holds the
 inode it resolved at container creation, so once sops re-renders the file the
 mount points at a deleted inode (`//deleted` in `/proc/self/mountinfo`, link count
-0) still serving the old key. `restartUnits` on the secret is what re-binds it;
-confirm it fired before trusting a rotation.
+0) still serving the old key. `restartUnits = [ "podman-hermes.service" ]` on the
+secret closes this: sops-install-secrets collects the restart units of changed
+secrets and runs `systemctl --no-block try-restart` (pinned sops-nix d797e27,
+`pkgs/sops-install-secrets/main.go`), and the podman unit recreates the container
+on every start (`podman rm -f` in the pre-start script, `podman run --replace`),
+so the bind re-resolves to the new inode. Rotation does reach the running
+container this way.
+
+One-time cleanup on deploy: the #189 deploy left a root-owned 0-byte placeholder
+at `/var/lib/hermes/.ssh/id_ed25519_dev-vm-xps` (podman fabricates one for a
+missing bind source; the new `requires` on `sops-install-secrets.service`
+prevents new ones). It stays visible in the container at `/root/.ssh/` via the
+`/var/lib/hermes/.ssh:/root/.ssh` bind, where a root-mode `ssh -i` fails on it
+with "invalid format" — delete it once after deploying.
 
 The `from=` pin is the only thing containing this key, so treat a dropped
 `from=` in a diff as a privilege escalation, not a formatting change.
