@@ -119,7 +119,7 @@ in
     images = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       default = {
-        blackbox = "quay.io/prometheus/blackbox-exporter:v0.29.1";
+        blackbox = "quay.io/prometheus/blackbox-exporter:v0.30.0";
         gatus = "ghcr.io/twin/gatus:v5.38.0";
         # curl + sh, nothing else: the exit-node status pusher's checks are
         # PromQL queries, so there is no JSON to parse in the container.
