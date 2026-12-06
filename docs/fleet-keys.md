@@ -24,7 +24,7 @@ by `scripts/check-sops-secrets.sh` and nothing fails loudly if they drift.
 | `tailscale-auth-key` | one sops file per host (`headscale-client-<host>.yaml`); the ten values are distinct | headscale (`homeserver`) | Can join a *new* node to the tailnet as that host | One node, one host, expiring. Rogue tailnet node; lateral pivot risk but not direct root. Rotate that host's key. |
 | sops age key (`~/.ssh/id_ed25519.age`) | admin workstation only, **not in the repo**; backup copy in 1Password | every file's recipient list | Decrypts every host's secrets | All secrets at once. Guard this one like the deploy key. |
 | syncoid replication key | **not in sops** — `/persist/secrets/syncoid-replication/id_ed25519_nop` on `pi-syncoid-target`, owned by user `syncoid` | `rramirez@homeserver` authorized_keys | ZFS read of `tank/data` | Backup data disclosure. Note it is a *no-passphrase* key sitting outside sops management. |
-| `hermes` container key | **not in sops** — `/var/lib/hermes/.ssh/id_ed25519` on `hermes-vm-xps` (bind-mounted into the container as `~/.ssh`). Also copied into the homeserver backup by `hermes-backup-source.nix`. | `hermes` on **hermes-vm-xps only** | **NOPASSWD sudo ALL** on that VM | Root on `hermes-vm-xps`. The agent runs as root with `--network=host`, so a compromised agent already holds this key, and the backup set now holds it too. |
+| `hermes` container key | **not in sops** — `/var/lib/hermes/.ssh/id_ed25519` on `hermes-vm-xps` (bind-mounted into the container as `~/.ssh`). Also copied into the homeserver backup by `hermes-backup-source.nix`. | `hermes` on **hermes-vm-xps only** | **NOPASSWD sudo ALL** on that VM | Root on `hermes-vm-xps`. The agent runs as uid 10000 with `--network=host`, and this is the key it reads as its own `~/.ssh/id_ed25519` — which holds NOPASSWD sudo ALL on that VM — so a compromised agent already holds it, and the backup set now holds it too. |
 | `kenny_ops_ssh_key` (`kenny-ops-ssh-key`) | sops secret, `systems-secrets/secrets/kenny-client-hermes-vm-xps.yaml`, rendered to `/run/secrets` on `hermes-vm-xps` and bind-mounted read-only into the container at `/opt/data/.ssh/id_ed25519_dev-vm-xps`, which is the agent's real `~/.ssh` (uid 10000, `HOME=/opt/data`) | `rramirez` on **dev-vm-xps only** | **NOPASSWD sudo ALL** on that VM, but `from="100.64.0.14"` pins it to `hermes-vm-xps`'s tailnet address | Root on `dev-vm-xps`, and only reachable from `hermes-vm-xps`: a copy taken off that host cannot authenticate. Never on persistent disk, so it is not in the homeserver backup the way the hermes container key is. |
 | host SSH keys | `/persist/etc/ssh/` on each host | peers' `known_hosts` | Server identity | Trust corruption; see `docs/host-addressing.md` for the pinned pins. |
 
@@ -200,9 +200,10 @@ If a key is compromised and you cannot rotate cleanly:
 3. **Hermes container key compromised:** drop the key from
    `users.users.hermes.openssh.authorizedKeys.keys` in
    `nix/machines/hermes-vm-xps/configuration.nix` and deploy `hermes-vm-xps`.
-   This closes only the SSH path. The agent runs as root in the host network
-   namespace, so if the agent itself is what got popped, assume the VM is gone —
-   re-stage it rather than cleaning it.
+   This closes only the SSH path. The agent runs as uid 10000 in the host
+   network namespace, and its own `~/.ssh/id_ed25519` holds NOPASSWD sudo ALL
+   on this VM, so if the agent itself is what got popped, assume the VM is
+   gone — re-stage it rather than cleaning it.
 4. **Workstation / age key compromised:** this is a revocation, not a re-encrypt,
    and it takes three ordered steps (see
    [`systems-secrets/CONVENTIONS.md`](https://code.rueb.dev/rueb/systems-secrets/src/branch/main/CONVENTIONS.md)):
