@@ -6,7 +6,9 @@
   # defaultListenAddresses pins every vhost to 100.64.0.1 and
   # mollysocket.rueb.dev must stay a DNS-only (grey-cloud) record pointing at
   # that tailnet IP -- a proxied or public A record silently exposes the
-  # pairing UI.
+  # pairing UI. That binding is the *only* thing keeping this vhost off the WAN:
+  # the firewall allows 443 on every interface and there is deliberately no
+  # nginx allow/deny on the vhost.
 
   # The linked-device credentials live in mollysocket.db, which systemd puts at
   # /var/lib/private/mollysocket: StateDirectory is redirected under the private
@@ -76,17 +78,16 @@
       # vhost the single 443 listener and no cleartext one.
       onlySSL = true;
       useACMEHost = "rueb.dev";
-      # Only the enrolled phone ever needs the pairing route, so the tailnet is
-      # not a sufficient boundary on its own. If headscale ever reassigns this
-      # node's address, registration breaks with nothing erroring on the server
-      # -- look here first.
+      # No nginx allow/deny here on purpose. Who may reach this is a tailnet
+      # question and lives in headscale-policy.hujson; repeating it per vhost
+      # gives two places that can silently strand pairing. Any tailnet node the
+      # policy lets dial homeserver:443 can load the pairing page, which is
+      # correct -- pairing is a two-device flow, the QR page opens on whichever
+      # machine is handy and the phone scans it. mollysocket still refuses any
+      # link whose account is not in MOLLY_ALLOWED_UUIDS.
       locations."/" = {
         proxyPass = "http://127.0.0.1:8020";
         recommendedProxySettings = true;
-        extraConfig = ''
-          allow 100.64.0.11/32;
-          deny all;
-        '';
       };
     };
   };
