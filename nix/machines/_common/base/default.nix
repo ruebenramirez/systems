@@ -98,6 +98,8 @@
   ];
 
   programs.direnv.enable = true;
+  # Caches the evaluated dev-env so `cd` into a flake dir skips `nix print-dev-env`.
+  programs.direnv.nix-direnv.enable = true;
 
   # use Fish shell
   users.defaultUserShell = pkgs.fish;
