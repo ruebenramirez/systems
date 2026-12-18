@@ -73,8 +73,31 @@
         );
       };
 
+      # TEMP: drop once nixos-26.05 carries cloud-hypervisor > 53.1.
+      # 53.1 is marked insecure (GHSA-v7p5-939x-236r), which fails the homeserver
+      # eval through libvirtd's virtchd unit. Attrs copied from nixpkgs master.
+      cloud-hypervisor-fix = final: prev: {
+        cloud-hypervisor = prev.cloud-hypervisor.overrideAttrs (finalAttrs: prevAttrs: {
+          version = "55.0";
+          src = prevAttrs.src.override {
+            rev = "v55.0";
+            hash = "sha256-KqZkfyRfyujFsCOo8SGRsrHFfZR14DHi8b6Y6ZbMdck=";
+          };
+          cargoHash = "sha256-oLn2l4v0tXwnYn0OjjWNTrGO4HSsiMfMrQ+mDbMGB4I=";
+          # buildRustPackage bakes cargoDeps from the call-time cargoHash, so the
+          # vendor staging drv must be re-hashed by hand (cf. deno-revert history).
+          cargoDeps = prevAttrs.cargoDeps.overrideAttrs (_: prevDeps: {
+            vendorStaging = prevDeps.vendorStaging.overrideAttrs (_: {
+              outputHash = "sha256-oLn2l4v0tXwnYn0OjjWNTrGO4HSsiMfMrQ+mDbMGB4I=";
+            });
+          });
+          # 55.0 fixes GHSA-v7p5-939x-236r upstream; drop the flag inherited from 53.1.
+          meta = prevAttrs.meta // { knownVulnerabilities = [ ]; };
+        });
+      };
+
       # Drop-in place for nixpkgs backports.
-      overlays = [ freshrss-lazy-locator ];
+      overlays = [ freshrss-lazy-locator cloud-hypervisor-fix ];
 
       # Create nixpkgs for each system
       nixpkgsFor = forAllSystems (
