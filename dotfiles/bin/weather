@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 
-import os
+import webbrowser
+from urllib.parse import quote
+
 import requests
 
 DEBUG = False
@@ -69,7 +71,9 @@ data = r.json()
 
 IP = data["ip"]
 state = data["region"]
-state_abbreviation = state_lookup[state]
+# Outside the US, ipinfo returns a province/region name that isn't in the
+# table; pass it through instead of crashing with a KeyError.
+state_abbreviation = state_lookup.get(state, state)
 city = data["city"]
 country = data["country"]
 
@@ -78,7 +82,10 @@ if DEBUG:
     dbg = "IP : %s \nState : %s \nCity : %s \nCountry : %s"
     print(dbg.format(IP, state_abbreviation, city, country))
 
+# quote() so multi-word cities ("St. Louis") survive as a URL path.
 weather_url = "https://www.wunderground.com/forecast/us/{state}/{city}".format(
-    state=state_abbreviation, city=city)
+    state=state_abbreviation, city=quote(city))
 
-os.system('firefox %s ' % weather_url)
+# webbrowser.open() honors $BROWSER / xdg-open, so it launches the user's
+# default browser instead of hardcoding firefox.
+webbrowser.open(weather_url)
