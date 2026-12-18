@@ -366,6 +366,9 @@
           "k3s-1-incus-image" = mkIncusImage self.nixosConfigurations."k3s-1";
           "k3s-2-incus-image" = mkIncusImage self.nixosConfigurations."k3s-2";
           "k3s-3-incus-image" = mkIncusImage self.nixosConfigurations."k3s-3";
+
+          # `nix run .#weather` -- see nix/pkgs/weather/package.nix.
+          weather = nixpkgsFor."x86_64-linux".callPackage ./nix/pkgs/weather/package.nix { };
         };
 
       # `nix fmt` target: the formatter RFC 166 names as canonical. It has to be
