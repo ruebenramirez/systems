@@ -19,6 +19,7 @@
       ./hardware-configuration.nix
       ./mtp-storage-access.nix
       ./udev-rules/external-keyboard-udev-disable-thinkpad-keyboard.nix
+      ./udev-rules/keychron-b11-pro-webhid.nix
       ./udev-rules/xreal-udev-unplug-restart-kanshi.nix
     ];
 
