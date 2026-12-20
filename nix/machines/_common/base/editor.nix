@@ -230,7 +230,7 @@
                     model = {
                       default = 'deepseek/deepseek-v4.1-flash',
                       choices = {
-                        ['deepseek/deepseek-v4.1-flash'] = { formatted_name = 'DeepSeek V4.1 Flash' },
+                        ['deepseek/deepseek-v4.1-flash-1214'] = { formatted_name = 'DeepSeek V4.1 Flash 1214' },
                         ['z-ai/glm-5.3'] = { formatted_name = 'GLM 5.3' },
                       },
                     },
