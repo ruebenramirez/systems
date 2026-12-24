@@ -22,8 +22,8 @@ rec {
 
   # ---------------------------------------------------------------- hosts ---
 
-  # `monitored = false` keeps a host out of every generated list; `driver` is
-  # excluded by decision (a laptop, not a server). `offlineOk = true` lets a
+  # `monitored = false` keeps a host out of every generated list; laptops
+  # (`driver`, `x220`) are excluded by decision. `offlineOk = true` lets a
   # whole-fleet deploy skip an unreachable host instead of failing the run.
   # `gpu = true` says the host has
   # a GPU whose metrics must show up: it labels the scrape target, turns on the
@@ -87,6 +87,13 @@ rec {
       description = "Personal laptop -- deliberately unmonitored";
       monitored = false;
       # not expected to be awake at 03:30; dark is normal, not an incident
+      offlineOk = true;
+    };
+    x220 = {
+      description = "ThinkPad x220 laptop -- standalone dev k3s server, deliberately unmonitored";
+      monitored = false;
+      # dark is normal; it joins the tailnet now, so deploys ride the tunnel
+      # like the rest of the fleet instead of needing the LAN
       offlineOk = true;
     };
   };

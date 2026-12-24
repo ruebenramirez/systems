@@ -144,6 +144,9 @@
     # `pvc`, so the tank's existing sanoid/syncoid coverage is what protects
     # cluster data. `pvc` is the export the CSI driver is configured with.
     shares."k3s-cluster" = [ "pvc" ];
+    # the x220's standalone dev cluster (my.k3sNfsPvc on that host); separate
+    # from k3s-cluster/pvc so the clusters never share a volume namespace
+    shares."x220" = [ "pvc" ];
   };
 
   system.stateVersion = "25.05";
