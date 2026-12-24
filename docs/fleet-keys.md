@@ -19,9 +19,9 @@ by `scripts/check-sops-secrets.sh` and nothing fails loudly if they drift.
 
 | Key | Private half lives in | Trusted by | Privilege | Blast radius if leaked |
 |---|---|---|---|---|
-| `forgejo_runner_ssh_key` | sops secret, `systems-secrets/secrets/nixdeploy-client-forgejo-ci-runner-vm.yaml` **only** | `nixdeploy` on **all 10 hosts** | nix `trusted-user` + **NOPASSWD sudo ALL** | **Total fleet compromise.** This is the crown jewel; nothing else comes close. |
+| `forgejo_runner_ssh_key` | sops secret, `systems-secrets/secrets/nixdeploy-client-forgejo-ci-runner-vm.yaml` **only** | `nixdeploy` on **all 14 hosts** | nix `trusted-user` + **NOPASSWD sudo ALL** | **Total fleet compromise.** This is the crown jewel; nothing else comes close. |
 | `fwai0_builder_ssh_key` | sops secret, `systems-secrets/secrets/nix-builder-client-dev-vm-xps.yaml` | `nixbuilder` on **fwai0 only** | nix `trusted-user`, **no sudo**, no interactive shell | Can queue builds on fwai0 and import store paths. Cannot read user data, activate configs, or reach any other host. |
-| `tailscale-auth-key` | one sops file per host (`headscale-client-<host>.yaml`); the ten values are distinct | headscale (`homeserver`) | Can join a *new* node to the tailnet as that host | One node, one host, expiring. Rogue tailnet node; lateral pivot risk but not direct root. Rotate that host's key. |
+| `tailscale-auth-key` | one sops file per host (`headscale-client-<host>.yaml`); one value per host, all distinct | headscale (`homeserver`) | Can join a *new* node to the tailnet as that host | One node, one host, expiring. Rogue tailnet node; lateral pivot risk but not direct root. Rotate that host's key. |
 | sops age key (`~/.ssh/id_ed25519.age`) | admin workstation only, **not in the repo**; backup copy in 1Password | every file's recipient list | Decrypts every host's secrets | All secrets at once. Guard this one like the deploy key. |
 | syncoid replication key | **not in sops** — `/persist/secrets/syncoid-replication/id_ed25519_nop` on `pi-syncoid-target`, owned by user `syncoid` | `rramirez@homeserver` authorized_keys | ZFS read of `tank/data` | Backup data disclosure. Note it is a *no-passphrase* key sitting outside sops management. |
 | `hermes` container key | **not in sops** — `/var/lib/hermes/.ssh/id_ed25519` on `hermes-vm-xps` (bind-mounted into the container as `~/.ssh`). Also copied into the homeserver backup by `hermes-backup-source.nix`. | `hermes` on **hermes-vm-xps only** | **NOPASSWD sudo ALL** on that VM | Root on `hermes-vm-xps`. The agent runs as uid 10000 with `--network=host`, and this is the key it reads as its own `~/.ssh/id_ed25519` — which holds NOPASSWD sudo ALL on that VM — so a compromised agent already holds it, and the backup set now holds it too. |
@@ -51,7 +51,7 @@ working, or CI cannot deploy the fix that installs the new key.
 2. Update the public half in `nix/machines/_common/nix-deploy-user.nix`
    (`deployPubKey`).
 3. Deploy **every host** so all of them trust the new key: `nup-fleet` (all
-   machines). Do not skip any — the key is trusted on all ten.
+   machines). Do not skip any — the key is trusted on all of them.
 4. Replace the private half in `systems-secrets/secrets/nixdeploy-client-forgejo-ci-runner-vm.yaml`,
    commit, push, bump the `systems` flake lock, redeploy `forgejo-ci-runner-vm`.
 5. Verify from the runner that the new key authenticates, then revoke the old
@@ -231,6 +231,8 @@ If a key is compromised and you cannot rotate cleanly:
 
 Each host holds its own non-reusable pre-auth key (`headscale-client-<host>.yaml`,
 headscale ids 16–25, minted with `-e 8760h`, all expiring **2027-10-26**).
+The set grows as hosts are added: `x220`'s key (id 29) was minted at its
+re-enrollment on 2026-12-22 and expires **2027-12-21**.
 
 Mint (on `homeserver`):
 
