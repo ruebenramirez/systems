@@ -193,14 +193,13 @@ in
     # A profile that starts un-pinned runs whatever the provider catalog
     # happens to lead with, so a pin that cannot be written stops the gateway
     # rather than silently spending on the wrong model.
-    # `after` alone does not guarantee the secret exists: without a hard
-    # dependency the container could be created while sops was still rendering,
-    # and podman then fabricates a 0-byte file for a missing bind source -- which
-    # is exactly the placeholder left at /var/lib/hermes/.ssh on the first deploy.
+    # Do NOT require sops-install-secrets.service: that unit is not generated on
+    # this host, and a missing required unit makes systemd skip the whole job at
+    # boot (the container never starts). Secrets are installed by the activation
+    # script before multi-user.target, so `after` is all the ordering this needs.
     requires = [
       "hermes-profile-env-sync.service"
       "hermes-model-pin.service"
-      "sops-install-secrets.service"
     ];
     serviceConfig.RestartSec = "10s";
   };
