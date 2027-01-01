@@ -39,6 +39,7 @@ Transports differ by host:
 |---|---|
 | `ssdnodes-1` | `matrix-snapshot`, `continuwuity`, `sops-install-secrets`, every `acme-order-renew-*` |
 | `homeserver` | `matrix-backup`, `matrix-backup-freshness`, `hosted-sites-backup`, `hermes-backup`, `headscale`, `sops-install-secrets`, every `acme-order-renew-*` |
+| `hermes-vm-xps` | `podman-hermes`, `podman-hermes-alive` (liveness probe), `hermes-profile-env-sync`, `hermes-model-pin` |
 
 ACME renewal is watched because a failed renewal is otherwise invisible until a
 certificate expires.
