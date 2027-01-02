@@ -228,7 +228,7 @@
                   env = { api_key = 'cmd:cat /run/secrets/openrouter-api-key' },
                   schema = {
                     model = {
-                      default = 'deepseek/deepseek-v4.1-flash',
+                      default = 'deepseek/deepseek-v4.1-flash-1214',
                       choices = {
                         ['deepseek/deepseek-v4.1-flash-1214'] = { formatted_name = 'DeepSeek V4.1 Flash 1214' },
                         ['z-ai/glm-5.3'] = { formatted_name = 'GLM 5.3' },
@@ -239,7 +239,7 @@
                 -- extend() deep-merges schema, so the base 'openai' adapter's
                 -- hardcoded model choices leak in. Strip every inherited entry
                 -- so the picker lists only the OpenRouter models above.
-                local keep = { ['deepseek/deepseek-v4.1-flash'] = true, ['z-ai/glm-5.3'] = true }
+                local keep = { ['deepseek/deepseek-v4.1-flash-1214'] = true, ['z-ai/glm-5.3'] = true }
                 local choices = adapter.schema.model.choices
                 local inherited_keys = {}
                 for id in pairs(choices) do

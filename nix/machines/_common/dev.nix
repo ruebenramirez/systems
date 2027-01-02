@@ -11,7 +11,7 @@ in
   ];
 
   # OpenRouter API key, consumed by agent tooling (CodeCompanion, etc.) to reach
-  # models such as deepseek/deepseek-v4.1-flash.
+  # models such as deepseek/deepseek-v4.1-flash-1214.
   #
   # The file is an option because the credential is per-tenant, not per-role: the
   # CI runner gets its own key so its jobs cannot spend the personal one.
